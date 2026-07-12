@@ -1,3 +1,4 @@
 package github.com/sjqtentacles/sml-blake3
 require {
+  github.com/sjqtentacles/sml-check
 }

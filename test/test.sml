@@ -182,6 +182,47 @@ struct
         (hexChars (Blake3.hashLen 16 "abc"), Blake3.hashLenHex 16 "abc")
       val _ = Harness.checkInt "hashLenHex 16 length = 32 chars"
         (32, String.size (Blake3.hashLenHex 16 ""))
+
+      val _ = Harness.section "BLAKE3: properties (sml-check, seed 0wx1)"
+      val seed : Check.seed = 0wx1
+
+      (* Generator: arbitrary byte strings, 0-300 bytes. *)
+      val byteGen = Check.map Char.chr (Check.choose (0, 255))
+      val byteStringGen =
+        Check.bind (Check.choose (0, 300)) (fn n =>
+          Check.map String.implode (Check.listOfLen n byteGen))
+
+      fun showString s = "<" ^ Int.toString (String.size s) ^ " bytes: " ^ Blake3.hashHex s ^ ">"
+      fun showPair (s1, s2) = "(" ^ showString s1 ^ ", " ^ showString s2 ^ ")"
+
+      (* hash is deterministic: the same input always hashes the same. *)
+      val _ =
+        Harness.check "prop: hash is deterministic"
+          (case Check.quickCheck
+                  (Check.forAll byteStringGen showString
+                     (fn s => Blake3.hash s = Blake3.hash s)) of
+               Check.Passed _ => true
+             | Check.Failed _ => false)
+
+      (* hash/hashHex digest length is always fixed (32 bytes / 64 hex chars). *)
+      val _ =
+        Harness.check "prop: hash/hashHex digest length is always fixed (32 bytes / 64 hex chars)"
+          (case Check.quickCheck
+                  (Check.forAll byteStringGen showString
+                     (fn s => String.size (Blake3.hash s) = 32
+                              andalso String.size (Blake3.hashHex s) = 64)) of
+               Check.Passed _ => true
+             | Check.Failed _ => false)
+
+      (* different inputs (almost always) hash differently. *)
+      val _ =
+        Harness.check "prop: different inputs (almost always) hash differently"
+          (case Check.quickCheck
+                  (Check.forAll
+                     (Check.tuple2 (byteStringGen, byteStringGen)) showPair
+                     (fn (s1, s2) => s1 = s2 orelse Blake3.hash s1 <> Blake3.hash s2)) of
+               Check.Passed _ => true
+             | Check.Failed _ => false)
     in
       Harness.run ()
     end
