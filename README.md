@@ -1,5 +1,7 @@
 # sml-blake3
 
+[![CI](https://github.com/sjqtentacles/sml-blake3/actions/workflows/ci.yml/badge.svg)](https://github.com/sjqtentacles/sml-blake3/actions/workflows/ci.yml)
+
 BLAKE3 cryptographic hash function in pure Standard ML
 
 ## Installation
