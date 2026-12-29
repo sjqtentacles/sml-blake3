@@ -223,6 +223,42 @@ struct
                      (fn (s1, s2) => s1 = s2 orelse Blake3.hash s1 <> Blake3.hash s2)) of
                Check.Passed _ => true
              | Check.Failed _ => false)
+
+      (* Several chunks: the tree shape matters once the last chunk joins two or
+         more completed subtrees (3073, 4096, 5121, 8192, ... bytes). *)
+      val _ = Harness.section "BLAKE3 multi-chunk trees"
+      val _ = List.app
+        (fn (n, h) => Harness.checkString ("hash " ^ Int.toString n ^ " bytes")
+                        (h, Blake3.hashHex (makeInput n)))
+        [ (2048, "e776b6028c7cd22a4d0ba182a8bf62205d2ef576467e838ed6f2529b85fba24a")
+        , (3072, "b98cb0ff3623be03326b373de6b9095218513e64f1ee2edd2525c7ad1e5cffd2")
+        , (3073, "7124b49501012f81cc7f11ca069ec9226cecb8a2c850cfe644e327d22d3e1cd3")
+        , (4096, "015094013f57a5277b59d8475c0501042c0b642e531b0a1c8f58d2163229e969")
+        , (5120, "9cadc15fed8b5d854562b26a9536d9707cadeda9b143978f319ab34230535833")
+        , (5121, "628bd2cb2004694adaab7bbd778a25df25c47b9d4155a55f8fbd79f2fe154cff")
+        , (8192, "aae792484c8efe4f19e2ca7d371d8c467ffb10748d8a5a1ae579948f718a2a63")
+        , (8193, "bab6c09cb8ce8cf459261398d2e7aef35700bf488116ceb94a36d0f5f1b7bc3b")
+        , (16384, "f875d6646de28985646f34ee13be9a576fd515f76b5b0a26bb324735041ddde4")
+        , (31744, "62b6960e1a44bcc1eb1a611a8d6235b6b4b78f32e7abc4fb4c6cdcce94895c47") ]
+      val _ = Harness.checkString "keyed_hash 4096 bytes"
+        ("befc660aea2f1718884cd8deb9902811d332f4fc4a38cf7c7300d597a081bfc0",
+         Blake3.hashKeyedHex officialKey (makeInput 4096))
+
+      val _ = Harness.section "BLAKE3 argument checks"
+      fun badKey k = (ignore (Blake3.hashKeyed k ""); false)
+                     handle Blake3.InvalidKeyLength => true
+      val _ = List.app
+        (fn n => Harness.check ("key of " ^ Int.toString n ^ " bytes rejected")
+                   (badKey (String.implode (List.tabulate (n, fn _ => #"k")))))
+        [0, 31, 33]
+      val _ = Harness.check "hashKeyedHex rejects a long key"
+        ((ignore (Blake3.hashKeyedHex (officialKey ^ "X") ""); false)
+         handle Blake3.InvalidKeyLength => true)
+      val _ = Harness.check "hashLen ~1 rejected"
+        ((ignore (Blake3.hashLen ~1 ""); false) handle Blake3.InvalidLength => true)
+      val _ = Harness.check "hashLenHex ~1 rejected"
+        ((ignore (Blake3.hashLenHex ~1 ""); false) handle Blake3.InvalidLength => true)
+      val _ = Harness.checkString "hashLen 0 is empty" ("", Blake3.hashLen 0 "abc")
     in
       Harness.run ()
     end

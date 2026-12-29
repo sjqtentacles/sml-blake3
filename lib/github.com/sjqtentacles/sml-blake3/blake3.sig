@@ -1,4 +1,9 @@
 signature BLAKE3 = sig
+  (* Raised by hashKeyed / hashKeyedHex when the key is not 32 bytes. *)
+  exception InvalidKeyLength
+  (* Raised by hashLen / hashLenHex when the output length is negative. *)
+  exception InvalidLength
+
   val hash          : string -> string
   val hashHex       : string -> string
   val hashKeyed     : string -> string -> string
