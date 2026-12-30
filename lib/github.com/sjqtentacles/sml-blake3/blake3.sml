@@ -1,5 +1,7 @@
 structure Blake3 :> BLAKE3 =
 struct
+  exception InvalidKeyLength
+  exception InvalidLength
 
   (* BLAKE3 IV constants *)
   val iv0 = 0wx6A09E667 : Word32.word
@@ -324,7 +326,8 @@ struct
                 in loop2 0
                 end
 
-      (* Now build the root output, wrapping parent nodes for each remaining stack item *)
+      (* Now build the root output, wrapping parent nodes for each remaining
+         stack item, most recent (smallest) subtree first. *)
       fun buildRoot (outO : Output,
                      stk  : Word32.word vector list) : Output =
         case stk of
@@ -332,8 +335,7 @@ struct
         | leftCV :: rest =>
             buildRoot (parentOutput (leftCV, outputCV outO, kw, flags), rest)
 
-      val rootStk = List.rev (!stack2)
-      val rootOut = buildRoot (rootOutput0, rootStk)
+      val rootOut = buildRoot (rootOutput0, !stack2)
     in
       rootOutputBytes (rootOut, outLen)
     end
@@ -351,6 +353,9 @@ struct
          , String.sub (hexChars, v mod 16) ]
       end) (String.explode s)))
 
+  fun checkKey (key : string) : unit =
+    if String.size key = 32 then () else raise InvalidKeyLength
+
   fun bytesToKeyWords (key : string) : Word32.word vector =
     Vector.tabulate (8, fn i => readLE32 (key, i * 4))
 
@@ -361,7 +366,8 @@ struct
     toHex (hash msg)
 
   fun hashKeyed (key : string) (msg : string) : string =
-    let val kw = bytesToKeyWords key
+    let val () = checkKey key
+        val kw = bytesToKeyWords key
     in word8ArrayToString (hashInternal (msg, kw, flag_KEYED_HASH, outSize))
     end
 
@@ -379,7 +385,8 @@ struct
     toHex (deriveKey context material)
 
   fun hashLen (outLen : int) (msg : string) : string =
-    word8ArrayToString (hashInternal (msg, ivVec, 0w0, outLen))
+    if outLen < 0 then raise InvalidLength
+    else word8ArrayToString (hashInternal (msg, ivVec, 0w0, outLen))
 
   fun hashLenHex (outLen : int) (msg : string) : string =
     toHex (hashLen outLen msg)
